@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MIZAN 天平通证 · 链上贸易结算与信任验证基础设施</title>
+<meta name="description" content="MIZAN 是建在 Sidra Chain 上的链上贸易结算与信任验证基础设施——非托管、按服务明码定额、个人数据不上链。准备期项目，诚邀加入共商蓝图。">
+<link rel="icon" type="image/png" href="assets/logo-mizan-transparent.png">
+<meta property="og:title" content="MIZAN 天平通证 · 链上贸易结算与信任验证基础设施">
+<meta property="og:description" content="MIZAN 是建在 Sidra Chain 上的链上贸易结算与信任验证基础设施——非托管、按服务明码定额、个人数据不上链。准备期项目，诚邀加入共商蓝图。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://sidramizan.com/">
+<meta property="og:image" content="https://sidramizan.com/assets/og-card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<!-- 自建匿名访问统计：数据写入自有 Supabase，env=mizan-site 隔离（不流向第三方） -->
+<script src="assets/track.js" defer></script>
+<style>
+  :root{
+    --bg:#07100e; --bg2:#0b1a17; --panel:rgba(18,38,33,.62);
+    --gold:#d9b45a; --gold-soft:#f0d99a; --teal:#3fae8f; --teal-dim:#1c5c4c;
+    --ink:#f3f1e8; --muted:#a9b7b1; --line:rgba(217,180,90,.22);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei","Noto Naskh Arabic","Amiri",system-ui,-apple-system,sans-serif;
+    line-height:1.75; -webkit-font-smoothing:antialiased; overflow-x:hidden;
+  }
+  html[dir="rtl"] body{font-family:"Noto Naskh Arabic","Amiri","Traditional Arabic",Tahoma,sans-serif;line-height:2}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+
+  /* nav */
+  nav{position:fixed;top:0;left:0;right:0;z-index:50;
+    background:rgba(7,16,14,.82);backdrop-filter:blur(12px);
+    border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;height:68px}
+  .brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);flex-shrink:0}
+  .brand img{height:38px;width:auto}
+  .brand span{font-size:13px;letter-spacing:.18em;color:var(--gold-soft)}
+  .navlinks{display:flex;gap:28px;font-size:14px}
+  .navlinks a{color:var(--muted);text-decoration:none;transition:color .2s;white-space:nowrap}
+  .navlinks a:hover{color:var(--gold-soft)}
+  .navright{display:flex;align-items:center;gap:10px;margin-inline-start:auto}
+  .navcta{padding:9px 18px;border:1px solid var(--gold);border-radius:999px;
+    color:var(--gold-soft);text-decoration:none;font-size:13px;transition:.2s;white-space:nowrap}
+  .navcta:hover{background:var(--gold);color:var(--bg)}
+  @media(max-width:900px){.navlinks{display:none}}
+  @media(max-width:520px){.navcta{display:none}}
+
+  /* language switcher */
+  .langswitch{position:relative;flex-shrink:0}
+  .lang-btn{display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;
+    border:1px solid var(--line);background:rgba(217,180,90,.06);color:var(--gold-soft);
+    font-size:13px;cursor:pointer;line-height:1.2;white-space:nowrap}
+  .lang-btn:hover{background:rgba(217,180,90,.13)}
+  .lang-btn .caret{font-size:10px;opacity:.8}
+  .lang-menu{display:none;position:absolute;top:calc(100% + 8px);right:0;min-width:140px;
+    background:#0d201c;border:1px solid var(--line);border-radius:10px;padding:6px;
+    box-shadow:0 14px 34px rgba(0,0,0,.55);z-index:60}
+  html[dir="rtl"] .lang-menu{right:auto;left:0}
+  .lang-menu.open{display:block}
+  .lang-menu button{display:block;width:100%;text-align:start;background:none;border:none;
+    color:var(--muted);padding:8px 11px;border-radius:6px;font-size:13px;cursor:pointer}
+  .lang-menu button:hover{background:rgba(217,180,90,.12);color:var(--gold-soft)}
+  .lang-menu button.active{color:var(--gold-soft);background:rgba(217,180,90,.12)}
+
+  /* hero */
+  .hero{position:relative;padding:150px 0 90px;overflow:hidden;
+    background:radial-gradient(ellipse at 50% 0%,rgba(63,174,143,.14),transparent 60%)}
+  .hero-glow{position:absolute;inset:0;background-image:
+    radial-gradient(rgba(217,180,90,.10) 1px,transparent 1px);
+    background-size:26px 26px;opacity:.5;pointer-events:none;mask-image:linear-gradient(#000,transparent 85%)}
+  .hero-inner{position:relative;display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center}
+  @media(max-width:900px){.hero-inner{grid-template-columns:1fr;gap:36px}}
+  .eyebrow{display:inline-block;font-size:12px;letter-spacing:.28em;color:var(--teal);
+    border:1px solid var(--teal-dim);border-radius:999px;padding:5px 14px;margin-bottom:22px}
+  html[dir="rtl"] .eyebrow{letter-spacing:0}
+  h1{font-size:clamp(30px,4.6vw,50px);line-height:1.25;font-weight:700;letter-spacing:.02em}
+  h1 .gold{color:var(--gold-soft)}
+  .sub{font-size:17px;color:var(--muted);margin-top:18px;max-width:560px}
+  .hero-actions{display:flex;flex-wrap:wrap;gap:14px;margin-top:34px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;
+    padding:14px 26px;border-radius:10px;font-size:15px;font-weight:600;
+    text-decoration:none;transition:transform .18s,box-shadow .18s,background .18s}
+  .btn:hover{transform:translateY(-2px)}
+  .btn-primary{background:linear-gradient(135deg,var(--gold),var(--gold-soft));
+    color:#1a1408;box-shadow:0 8px 30px rgba(217,180,90,.20)}
+  .btn-ghost{border:1px solid var(--line);color:var(--gold-soft);background:rgba(217,180,90,.05)}
+  .btn-ghost:hover{background:rgba(217,180,90,.12)}
+  .hero-img{position:relative;border-radius:16px;overflow:hidden;
+    border:1px solid var(--line);box-shadow:0 24px 70px rgba(0,0,0,.5)}
+  .hero-img img{width:100%;display:block}
+  .hero-tag{position:absolute;bottom:14px;left:16px;right:16px;
+    font-size:11px;letter-spacing:.12em;color:var(--gold-soft);
+    background:rgba(7,16,14,.7);padding:8px 12px;border-radius:8px;backdrop-filter:blur(6px)}
+
+  /* sections */
+  section{padding:88px 0;border-top:1px solid rgba(217,180,90,.10)}
+  .sec-head{text-align:center;margin-bottom:52px}
+  .sec-head .kicker{font-size:12px;letter-spacing:.26em;color:var(--teal);margin-bottom:14px}
+  html[dir="rtl"] .sec-head .kicker{letter-spacing:0}
+  .sec-head h2{font-size:clamp(24px,3.2vw,34px);font-weight:700}
+  .sec-head p{color:var(--muted);margin-top:14px;max-width:640px;margin-left:auto;margin-right:auto}
+  .vframe{max-width:840px;margin:0 auto;border:1px solid var(--line);border-radius:14px;
+    overflow:hidden;background:#081512;box-shadow:0 18px 50px rgba(0,0,0,.32)}
+  .vframe video{display:block;width:100%;height:auto}
+  .vnote{text-align:center;color:var(--muted);font-size:12px;margin-top:14px}
+
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+  @media(max-width:820px){.cards{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:28px 26px;transition:border-color .2s,transform .2s}
+  .card:hover{border-color:var(--gold);transform:translateY(-3px)}
+  .card .num{font-size:12px;color:var(--gold);letter-spacing:.1em}
+  .card h3{font-size:19px;margin:12px 0 10px;color:var(--gold-soft)}
+  .card p{font-size:14px;color:var(--muted)}
+
+  /* feature rows */
+  .feat{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  @media(max-width:820px){.feat{grid-template-columns:1fr}}
+  .feat-item{display:flex;gap:16px;padding:22px;border:1px solid var(--line);
+    border-radius:12px;background:rgba(11,26,23,.5)}
+  .feat-item .ic{flex:0 0 40px;height:40px;border-radius:10px;
+    background:rgba(63,174,143,.12);border:1px solid var(--teal-dim);
+    display:flex;align-items:center;justify-content:center;font-size:19px;color:var(--teal)}
+  .feat-item h4{font-size:16px;margin-bottom:6px}
+  .feat-item p{font-size:13px;color:var(--muted)}
+
+  /* roles */
+  .roles{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;max-width:820px;margin:0 auto}
+  .role{padding:11px 20px;border:1px solid var(--teal-dim);border-radius:999px;
+    font-size:14px;color:var(--gold-soft);background:rgba(63,174,143,.06)}
+  .roles-note{text-align:center;color:var(--muted);font-size:14px;margin-top:26px}
+  .roles-note b{color:var(--gold-soft)}
+
+  /* proof */
+  .proof{text-align:center;max-width:760px;margin:0 auto}
+  .proof .big{font-size:clamp(20px,2.6vw,28px);color:var(--gold-soft);font-weight:600;line-height:1.5}
+  .proof .small{color:var(--muted);margin-top:16px;font-size:15px}
+
+  /* join */
+  .join{background:radial-gradient(ellipse at 50% 100%,rgba(63,174,143,.12),transparent 60%)}
+  .join-box{max-width:760px;margin:0 auto;text-align:center;
+    border:1px solid var(--line);border-radius:18px;padding:48px 40px;
+    background:var(--panel)}
+  .join-box h2{font-size:clamp(24px,3vw,32px)}
+  .join-box p{color:var(--muted);margin-top:14px}
+  .join-actions{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;margin-top:32px}
+  .join-actions .btn{min-width:230px}
+  .fineprint{font-size:12px;color:#7f8f89;margin-top:26px;line-height:1.8}
+
+  /* whatsapp community */
+  .wa-block{margin-top:34px;border-top:1px solid var(--line);padding-top:30px}
+  .wa-inner{display:flex;gap:26px;align-items:center;text-align:start}
+  @media(max-width:560px){.wa-inner{flex-direction:column;text-align:center}}
+  .wa-qr{flex:0 0 150px;width:150px;height:150px;border:1px solid var(--line);
+    border-radius:12px;background:#f4f4f0;padding:9px;display:flex;align-items:center;
+    justify-content:center;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  .wa-qr img{width:100%;height:100%;object-fit:contain;display:block}
+  .wa-qr-ph{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:8px;color:#9aa5a0;font-size:11px;text-align:center;
+    border:1px dashed #c9d0cc;border-radius:6px}
+  .wa-qr-ph svg{width:44px;height:44px;opacity:.5}
+  .wa-text h3{font-size:18px;color:var(--gold-soft);margin-bottom:8px}
+  .wa-text p{font-size:14px;color:var(--muted);max-width:430px}
+  .wa-link{margin-top:10px}
+  .wa-link a{color:var(--teal);text-decoration:none;font-weight:600;font-size:14px}
+  .wa-link a:hover{color:var(--gold-soft)}
+  .wa-safe{font-size:12px;color:#7f8f89;margin-top:8px;line-height:1.7;max-width:430px}
+
+  footer{padding:40px 0;border-top:1px solid var(--line);text-align:center;
+    color:#7f8f89;font-size:12px}
+  footer .disc{max-width:760px;margin:0 auto 16px;line-height:1.9}
+  footer a{color:var(--muted);text-decoration:none;margin:0 12px}
+  footer a:hover{color:var(--gold-soft)}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#top">
+      <img src="assets/brand-mizan.png" alt="MIZAN">
+      <span data-i18n="brand_sub">天平通证</span>
+    </a>
+    <div class="navlinks">
+      <a href="#about" data-i18n="nav_about">我们做什么</a>
+      <a href="#mechanism" data-i18n="nav_mech">机制特点</a>
+      <a href="#opportunity" data-i18n="nav_opp">机会方向</a>
+      <a href="#join" data-i18n="nav_join">加入我们</a>
+    </div>
+    <div class="navright">
+      <div class="langswitch">
+        <button class="lang-btn" id="langBtn" aria-label="Language" aria-expanded="false">
+          <span id="langLabel">中文</span><span class="caret">▾</span>
+        </button>
+        <div class="lang-menu" id="langMenu">
+          <button type="button" data-lang="zh">中文</button>
+          <button type="button" data-lang="en">English</button>
+          <button type="button" data-lang="ar">العربية</button>
+          <button type="button" data-lang="fr">Français</button>
+          <button type="button" data-lang="de">Deutsch</button>
+        </div>
+      </div>
+      <a class="navcta" href="#join" data-i18n="nav_cta">成为合伙人</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="hero-glow"></div>
+  <div class="wrap hero-inner">
+    <div>
+      <span class="eyebrow" data-i18n="eyebrow">SIDRA CHAIN · 准备期项目</span>
+      <h1 data-i18n-html="h1">链上贸易结算与<br><span class="gold">信任验证</span>基础设施</h1>
+      <p class="sub" data-i18n="sub">MIZAN 建在 Sidra Chain 上——非托管、按服务明码定额、个人数据不上链。平台不售货、不持库存、不安排物流，只提供可公开验证的数字结算与信任层。</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#join" data-i18n="cta1">加入 5 国初始团队 →</a>
+        <a class="btn btn-ghost" href="#about" data-i18n="cta2">了解我们做什么</a>
+      </div>
+    </div>
+    <div class="hero-img">
+      <img src="assets/hero-mizan.png" alt="MIZAN">
+      <div class="hero-tag" data-i18n="hero_tag">ميزان · 天平 · TOWARD FAIR TRADE</div>
+    </div>
+  </div>
+</header>
+
+<section id="about">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker" data-i18n="kicker_about">WHAT WE DO</div>
+      <h2 data-i18n="about_h2">我们做什么</h2>
+      <p data-i18n="about_p">三项可公开验证的数字服务，全部交付物为开源代码与链上记录，可在公开仓库与区块浏览器核验。</p>
+    </div>
+    <div class="cards">
+      <div class="card">
+        <div class="num">01</div>
+        <h3 data-i18n="c1_h">链上结算通道</h3>
+        <p data-i18n="c1_p">价值在参与方与合约间直接流转，平台不持有、不经手货款；确认交货放款，超时原路退款。</p>
+      </div>
+      <div class="card">
+        <div class="num">02</div>
+        <h3 data-i18n="c2_h">信任存证登记</h3>
+        <p data-i18n="c2_p">第三方验证结果与批次凭证哈希上链，可自行重算比对；个人身份数据全程链下加密。</p>
+      </div>
+      <div class="card">
+        <div class="num">03</div>
+        <h3 data-i18n="c3_h">透明服务层</h3>
+        <p data-i18n="c3_p">按服务名目明码定额，与交易金额、占款时长、成交结果均无关，结算成本事前可预期。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="video">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker" data-i18n="video_kicker">INTRO VIDEO</div>
+      <h2 data-i18n="video_h">55 秒看懂 MIZAN</h2>
+      <p data-i18n="video_p">阿拉伯语宣传片：不碰钱、只按规则办事，让信任有据可查。</p>
+    </div>
+    <div class="vframe">
+      <video id="mizanVideo" controls preload="none" playsinline poster="assets/og-card.jpg" src="assets/mizan-ar-55s.mp4"></video>
+    </div>
+    <p class="vnote" data-i18n="video_note">阿拉伯语字幕（无配音）· 约 55 秒 · 准备期概念演示</p>
+  </div>
+</section>
+
+<section id="mechanism">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker" data-i18n="kicker_mech">DESIGN BY DEFAULT</div>
+      <h2 data-i18n="mech_h2">机制与特点</h2>
+      <p data-i18n="mech_p">把合规内建进设计，而不是事后附加。</p>
+    </div>
+    <div class="feat">
+      <div class="feat-item">
+        <div class="ic">⚖</div>
+        <div><h4 data-i18n="f1_h">非托管</h4><p data-i18n="f1_p">货款在参与方与合约间直接流转，平台零经手、零保管；服务费交付确认后放行，未交付原路退回。</p></div>
+      </div>
+      <div class="feat-item">
+        <div class="ic">◈</div>
+        <div><h4 data-i18n="f2_h">个人数据不上链</h4><p data-i18n="f2_p">仅验证报告与凭证的哈希上链；身份数据（KYC）全程链下加密，不上链、也不存哈希。</p></div>
+      </div>
+      <div class="feat-item">
+        <div class="ic">◇</div>
+        <div><h4 data-i18n="f3_h">名义定额 · 无息</h4><p data-i18n="f3_p">按服务名目明码标价，与金额、占款、时长、结果全无关；不承诺回报或升值。</p></div>
+      </div>
+      <div class="feat-item">
+        <div class="ic">⌁</div>
+        <div><h4 data-i18n="f4_h">开源可验</h4><p data-i18n="f4_p">合约、API、链上记录全部在公开仓库与浏览器可查；争议具名仲裁留痕，资金不被永久锁定。</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="opportunity">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker" data-i18n="kicker_opp">OPPORTUNITY · DIRECTION</div>
+      <h2 data-i18n="opp_h2">机会与方向</h2>
+      <p data-i18n="opp_p">准备期项目，代码与材料全部开源可查——现在加入，共商蓝图。</p>
+    </div>
+    <div class="proof">
+      <div class="big" data-i18n="proof_big">首位来自尼日利亚的智能合约伙伴已加入。</div>
+      <div class="small" data-i18n="proof_small">我们正组建跨 5 个国家的初始团队。机会、方向、合伙人——欢迎认同这套理念的人一起把中立基础设施做出来。</div>
+    </div>
+    <div class="sec-head" style="margin-top:52px;margin-bottom:26px">
+      <h2 style="font-size:22px" data-i18n="roles_h2">开放岗位</h2>
+      <p data-i18n="roles_p">实名认领，无需投入资金。</p>
+    </div>
+    <div class="roles">
+      <span class="role" data-i18n="role1">智能合约</span>
+      <span class="role" data-i18n="role2">后端与 API</span>
+      <span class="role" data-i18n="role3">前端与产品</span>
+      <span class="role" data-i18n="role4">验证与质量</span>
+      <span class="role" data-i18n="role5">教法合规</span>
+      <span class="role" data-i18n="role6">社区与增长</span>
+    </div>
+    <p class="roles-note" data-i18n-html="roles_note"><b>不用投钱，实名认领即可。</b>投资或不投资，都是成年人自己的判断。</p>
+  </div>
+</section>
+
+<section id="join" class="join">
+  <div class="wrap">
+    <div class="join-box">
+      <span class="eyebrow" data-i18n="join_eyebrow">JOIN US</span>
+      <h2 data-i18n="join_h2">机会 · 方向 · 合伙人</h2>
+      <p data-i18n="join_p">想加入团队、认领岗位，或先了解 Sidra 生态——两条路，任你选。</p>
+      <div class="join-actions">
+        <a class="btn btn-primary" href="https://www.sidrastart.com/project/3bc46b21-c439-491e-88b5-1ff140059586" data-i18n="join_btn1">在 SidraStart 认领岗位 →</a>
+        <a class="btn btn-ghost" href="https://www.sidrachain.com/u/qihui1234" data-i18n="join_btn2">用我的邀请链接加入 Sidra Chain →</a>
+      </div>
+      <div class="wa-block">
+        <div class="wa-inner">
+          <div class="wa-qr" id="waQrBox">
+            <div class="wa-qr-ph" id="waQrPh">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="3" height="3"/><rect x="19" y="14" width="2" height="2"/><rect x="14" y="19" width="2" height="2"/><rect x="19" y="19" width="2" height="2"/></svg>
+              <span data-i18n-html="wa_qr_ph">群二维码<br>即将公布</span>
+            </div>
+          </div>
+          <div class="wa-text">
+            <h3 data-i18n="wa_h">加入 WhatsApp 交流群</h3>
+            <p data-i18n="wa_p">与团队和各国伙伴实时交流、认领岗位、共商蓝图。二维码公布后扫码申请，经审核即可入群。</p>
+            <p class="wa-link" id="waLinkWrap" style="display:none"><a id="waLink" href="#" target="_blank" rel="noopener" data-i18n="wa_link">点此直接申请入群 →</a></p>
+            <p class="wa-safe" data-i18n="wa_safe">公开社区群：不收取任何入群费用，不索要助记词或私钥，不私下收付款。仅限信息交流与岗位认领。</p>
+          </div>
+        </div>
+      </div>
+      <p class="fineprint" data-i18n="fineprint">准备期项目，仅供信息参考，诚邀加入共商蓝图。</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p class="disc" data-i18n="disc">准备期项目，仅供信息参考，诚邀加入共商蓝图。合约未经第三方审计，无测试网地址与交易哈希，未部署生产系统，不承诺收益或升值。内容不构成投资建议，请自行研究（DYOR）。</p>
+    <div>
+      <a href="https://www.sidrastart.com/project/3bc46b21-c439-491e-88b5-1ff140059586" data-i18n="f_link1">SidraStart 上的 MIZAN 项目页</a>
+      <a href="https://github.com/qihui1234/sidra-multilateral-rwa" data-i18n="f_link2">公开代码库</a>
+      <a href="https://www.sidrachain.com" data-i18n="f_link3">Sidra Chain</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+const I18N = {
+  zh: {
+    langName:"中文", title:"MIZAN 天平通证 · 链上贸易结算与信任验证基础设施",
+    desc:"MIZAN 是建在 Sidra Chain 上的链上贸易结算与信任验证基础设施——非托管、按服务明码定额、个人数据不上链。准备期项目，诚邀加入共商蓝图。",
+    brand_sub:"天平通证", nav_about:"我们做什么", nav_mech:"机制特点", nav_opp:"机会方向", nav_join:"加入我们", nav_cta:"成为合伙人",
+    eyebrow:"SIDRA CHAIN · 准备期项目",
+    h1:"链上贸易结算与<br><span class=\"gold\">信任验证</span>基础设施",
+    sub:"MIZAN 建在 Sidra Chain 上——非托管、按服务明码定额、个人数据不上链。平台不售货、不持库存、不安排物流，只提供可公开验证的数字结算与信任层。",
+    cta1:"加入 5 国初始团队 →", cta2:"了解我们做什么", hero_tag:"ميزان · 天平 · TOWARD FAIR TRADE",
+    kicker_about:"WHAT WE DO", about_h2:"我们做什么", about_p:"三项可公开验证的数字服务，全部交付物为开源代码与链上记录，可在公开仓库与区块浏览器核验。",
+    c1_h:"链上结算通道", c1_p:"价值在参与方与合约间直接流转，平台不持有、不经手货款；确认交货放款，超时原路退款。",
+    c2_h:"信任存证登记", c2_p:"第三方验证结果与批次凭证哈希上链，可自行重算比对；个人身份数据全程链下加密。",
+    c3_h:"透明服务层", c3_p:"按服务名目明码定额，与交易金额、占款时长、成交结果均无关，结算成本事前可预期。",
+    kicker_mech:"DESIGN BY DEFAULT", mech_h2:"机制与特点", mech_p:"把合规内建进设计，而不是事后附加。",
+    f1_h:"非托管", f1_p:"货款在参与方与合约间直接流转，平台零经手、零保管；服务费交付确认后放行，未交付原路退回。",
+    f2_h:"个人数据不上链", f2_p:"仅验证报告与凭证的哈希上链；身份数据（KYC）全程链下加密，不上链、也不存哈希。",
+    f3_h:"名义定额 · 无息", f3_p:"按服务名目明码标价，与金额、占款、时长、结果全无关；不承诺回报或升值。",
+    f4_h:"开源可验", f4_p:"合约、API、链上记录全部在公开仓库与浏览器可查；争议具名仲裁留痕，资金不被永久锁定。",
+    kicker_opp:"OPPORTUNITY · DIRECTION", opp_h2:"机会与方向", opp_p:"准备期项目，代码与材料全部开源可查——现在加入，共商蓝图。",
+    proof_big:"首位来自尼日利亚的智能合约伙伴已加入。",
+    proof_small:"我们正组建跨 5 个国家的初始团队。机会、方向、合伙人——欢迎认同这套理念的人一起把中立基础设施做出来。",
+    roles_h2:"开放岗位", roles_p:"实名认领，无需投入资金。",
+    role1:"智能合约", role2:"后端与 API", role3:"前端与产品", role4:"验证与质量", role5:"教法合规", role6:"社区与增长",
+    roles_note:"<b>不用投钱，实名认领即可。</b>投资或不投资，都是成年人自己的判断。",
+    join_eyebrow:"JOIN US", join_h2:"机会 · 方向 · 合伙人", join_p:"想加入团队、认领岗位，或先了解 Sidra 生态——两条路，任你选。",
+    join_btn1:"在 SidraStart 认领岗位 →", join_btn2:"用我的邀请链接加入 Sidra Chain →",
+    wa_h:"加入 WhatsApp 交流群", wa_p:"与团队和各国伙伴实时交流、认领岗位、共商蓝图。扫码后点「申请加入」，管理员会私聊核实你的国家、你在 SidraStart 上 MIZAN 项目应聘的岗位与用户名，核对申请记录后放行。", wa_qr_ph:"群二维码<br>即将公布", wa_link:"点此直接申请入群 →", wa_safe:"公开社区群：不收取任何入群费用，不索要助记词或私钥，不私下收付款。仅限信息交流与岗位认领。",
+    fineprint:"准备期项目，仅供信息参考，诚邀加入共商蓝图。",
+    disc:"准备期项目，仅供信息参考，诚邀加入共商蓝图。合约未经第三方审计，无测试网地址与交易哈希，未部署生产系统，不承诺收益或升值。目前不发行新代币；任何项目代币都不是钱、不是股份、不是投资，不承诺任何价值。内容不构成投资建议，请自行研究（DYOR）。",
+    f_link1:"SidraStart 上的 MIZAN 项目页", f_link2:"公开代码库", f_link3:"Sidra Chain",
+    video_kicker:"宣传片", video_h:"55 秒看懂 MIZAN", video_p:"阿拉伯语宣传片：不碰钱、只按规则办事，让信任有据可查。", video_note:"阿拉伯语字幕（无配音）· 约 55 秒 · 准备期概念演示"
+  },
+  en: {
+    langName:"English", title:"MIZAN · On-Chain Trade Settlement & Trust Infrastructure",
+    desc:"MIZAN is on-chain trade settlement and trust verification infrastructure built on Sidra Chain — non-custodial, fixed transparent service fees, personal data off-chain. A pre-launch project.",
+    brand_sub:"MIZAN", nav_about:"What We Do", nav_mech:"How It Works", nav_opp:"Opportunity", nav_join:"Join Us", nav_cta:"Become a Partner",
+    eyebrow:"SIDRA CHAIN · PRE-LAUNCH PROJECT",
+    h1:"On-Chain Trade Settlement &amp;<br><span class=\"gold\">Trust Verification</span> Infrastructure",
+    sub:"MIZAN is built on Sidra Chain — non-custodial, fixed transparent service fees, personal data off-chain. The platform does not sell goods, hold inventory, or arrange logistics; it only provides a publicly verifiable digital settlement and trust layer.",
+    cta1:"Join the 5-Country Founding Team →", cta2:"See What We Do", hero_tag:"ميزان · THE SCALES · TOWARD FAIR TRADE",
+    kicker_about:"WHAT WE DO", about_h2:"What We Do", about_p:"Three publicly verifiable digital services. All deliverables are open-source code and on-chain records, checkable in public repositories and block explorers.",
+    c1_h:"On-Chain Settlement", c1_p:"Value flows directly between participants and contracts. The platform never holds or handles payment funds — release on confirmed delivery, automatic refund on timeout.",
+    c2_h:"Trust Attestation", c2_p:"Third-party verification results and batch credential hashes go on-chain and can be independently recomputed. Personal identity data stays encrypted off-chain.",
+    c3_h:"Transparent Service Layer", c3_p:"Fixed fees by service type, independent of transaction amount, capital lock-up, time, or outcome. Settlement costs are predictable upfront.",
+    kicker_mech:"DESIGN BY DEFAULT", mech_h2:"Built-In by Design", mech_p:"Compliance built into the design, not bolted on afterward.",
+    f1_h:"Non-Custodial", f1_p:"Funds move directly between participants and contracts. Zero handling, zero custody. Service fees release on confirmed delivery, refunded if not delivered.",
+    f2_h:"Personal Data Off-Chain", f2_p:"Only verification reports and credential hashes go on-chain. Identity data (KYC) stays encrypted off-chain — never on-chain, not even as a hash.",
+    f3_h:"Fixed Fee · No Interest", f3_p:"Fixed published fees by service type, unrelated to amount, lock-up, duration, or outcome. No promises of return or appreciation.",
+    f4_h:"Open &amp; Verifiable", f4_p:"Contracts, APIs, and on-chain records are all publicly checkable. Disputes go through named arbitration with an audit trail — funds are never permanently locked.",
+    kicker_opp:"OPPORTUNITY · DIRECTION", opp_h2:"Opportunity &amp; Direction", opp_p:"Pre-launch project, all code and materials open-source and checkable. Join now and help shape the blueprint.",
+    proof_big:"Our first smart-contract partner has joined — from Nigeria.",
+    proof_small:"We are building a founding team across 5+ countries. Opportunity, direction, partnership — if you share this vision, come build neutral infrastructure with us.",
+    roles_h2:"Open Roles", roles_p:"Claim by real-name verification. No capital required.",
+    role1:"Smart Contract", role2:"Backend &amp; API", role3:"Frontend &amp; Product", role4:"Verification &amp; QA", role5:"Shariah Compliance", role6:"Community &amp; Growth",
+    roles_note:"<b>No investment needed — just claim with real-name verification.</b> Investing or not is an adult's own judgment.",
+    join_eyebrow:"JOIN US", join_h2:"Opportunity · Direction · Partnership", join_p:"Want to join the team, claim a role, or learn about the Sidra ecosystem? Two paths, your choice.",
+    join_btn1:"Claim a Role on SidraStart →", join_btn2:"Join Sidra Chain with My Invite →",
+    wa_h:"Join Our WhatsApp Group", wa_p:"Chat in real time with the team and partners worldwide — claim roles and shape the blueprint together. Scan the QR and tap 'Request to join'; the admin will message you to verify your country, the role you applied for in the MIZAN project on SidraStart, and your SidraStart username before approval.", wa_qr_ph:"Group QR<br>coming soon", wa_link:"Apply to join directly →", wa_safe:"Public community group: no joining fee, no seed phrase or private key requests, no private payments. For information and role claims only.",
+    fineprint:"Pre-launch project, for informational purposes only. Join us in shaping the blueprint.",
+    disc:"Pre-launch project, for informational purposes only. Contracts are not third-party audited; no testnet address or transaction hash; no production system deployed; no promise of return or appreciation. No new tokens are launched now; any project token is not money, not equity, not an investment, and carries no promised value. Nothing here is investment advice. Please do your own research (DYOR).",
+    f_link1:"MIZAN Project on SidraStart", f_link2:"Public Code Repo", f_link3:"Sidra Chain",
+    video_kicker:"INTRO VIDEO", video_h:"MIZAN in 55 Seconds", video_p:"Arabic intro video: no custody of funds, immutable rules — trust you can verify.", video_note:"Arabic on-screen text (no voiceover) · ~55 sec · Pre-launch concept demo"
+  },
+  ar: {
+    langName:"العربية", title:"ميزان · تسوية التجارة على البلوكشين وبنية التحقق من الثقة",
+    desc:"ميزان هو بنية لتسوية التجارة والتحقق من الثقة على سيدرا تشين — غير حافظ، برسوم خدمة ثابتة وشفافة، والبيانات الشخصية خارج البلوكشين. مشروع في مرحلة التحضير.",
+    brand_sub:"ميزان", nav_about:"ماذا نفعل", nav_mech:"الآلية والمزايا", nav_opp:"الفرص والاتجاه", nav_join:"انضم إلينا", nav_cta:"كن شريكاً",
+    eyebrow:"سيدرا تشين · مشروع في مرحلة التحضير",
+    h1:"تسوية التجارة على البلوكشين و<br><span class=\"gold\">التحقق من الثقة</span> — بنية أساسية",
+    sub:"بُني ميزان على سيدرا تشين — غير حافظ، برسوم خدمة ثابتة وشفافة، والبيانات الشخصية لا تُخزّن على البلوكشين. المنصة لا تبيع سلعاً ولا تحتفظ بمخزون ولا تنسّق شحناً؛ بل توفر طبقة تسوية وثقة رقمية قابلة للتحقق العام.",
+    cta1:"انضم إلى الفريق المؤسس من 5 دول →", cta2:"تعرّف على ما نقوم به", hero_tag:"ميزان · الميزان · نحو تجارة عادلة",
+    kicker_about:"ماذا نفعل", about_h2:"ماذا نفعل", about_p:"ثلاث خدمات رقمية قابلة للتحقق العام. جميع المخرجات شيفرة مفتوحة المصدر وسجلات على البلوكشين، يمكن فحصها في المستودعات العامة ومستكشفات البلوكشين.",
+    c1_h:"قناة التسوية على البلوكشين", c1_p:"تنتقل القيمة مباشرة بين الأطراف والعقود. لا تحتفظ المنصة بالمدفوعات ولا تتعامل معها — الإفراج عند تأكيد التسليم، واسترداد تلقائي عند انتهاء المهلة.",
+    c2_h:"سجل التحقق من الثقة", c2_p:"تُسجّل نتائج التحقق من جهات خارجية وبصمات مستندات الدفعات على البلوكشين، ويمكن إعادة حسابها بشكل مستقل. بيانات الهوية الشخصية تبقى مشفّرة خارج البلوكشين.",
+    c3_h:"طبقة خدمات شفافة", c3_p:"رسوم ثابتة حسب نوع الخدمة، مستقلة عن المبلغ أو فترة الحجز أو المدة أو النتيجة. تكاليف التسوية متوقعة مسبقاً.",
+    kicker_mech:"مصمّم منذ البداية", mech_h2:"الآليات والمزايا", mech_p:"الامتثال مدمج في التصميم، وليس مُلحقاً بعده.",
+    f1_h:"غير حافظ", f1_p:"تنتقل الأموال مباشرة بين الأطراف والعقود. لا تعامل ولا حفظ من قِبل المنصة. تُفرج رسوم الخدمة عند تأكيد التسليم، وتُسترد عند عدم التسليم.",
+    f2_h:"بيانات شخصية خارج البلوكشين", f2_p:"تُسجّل تقارير التحقق وبصمات المستندات فقط على البلوكشين. بيانات الهوية (KYC) تبقى مشفّرة خارج البلوكشين — لا تُخزّن عليه، ولا حتى كبصمة.",
+    f3_h:"رسوم ثابتة · بلا فوائد", f3_p:"أسعار معلنة ثابتة حسب نوع الخدمة، لا علاقة لها بالمبلغ أو الحجز أو المدة أو النتيجة. لا وعود بعائد أو ارتفاع قيمة.",
+    f4_h:"مفتوح وقابل للتحقق", f4_p:"العقود وواجهات البرمجة والسجلات على البلوكشين كلها قابلة للفحص العام. تُحل النزاعات عبر تحكيم مُسمّى مع سجل تدقيق — والأموال لا تُحجز بشكل دائم.",
+    kicker_opp:"الفرص · الاتجاه", opp_h2:"الفرص والاتجاه", opp_p:"مشروع في مرحلة التحضير، وكل الشيفرة والمواد مفتوحة المصدر وقابلة للفحص. انضم الآن وساعد في رسم المخطط.",
+    proof_big:"انضم أول شريك لعقود ذكية إلينا — من نيجيريا.",
+    proof_small:"نبني فريقاً مؤسساً من أكثر من 5 دول. فرص واتجاه وشراكة — إن كنت تشاركنا هذه الرؤية، تعال نبني معاً بنية تحتية محايدة.",
+    roles_h2:"الأدوار المتاحة", roles_p:"التقديم بالاسم الحقيقي، دون الحاجة لاستثمار.",
+    role1:"العقود الذكية", role2:"الخلفية وواجهات API", role3:"الواجهة والمنتج", role4:"التحقق والجودة", role5:"الامتثال الشرعي", role6:"المجتمع والنمو",
+    roles_note:"<b>لا حاجة للاستثمار — قدّم باسمك الحقيقي فقط.</b> الاستثمار أو عدمه قرار كل شخص بمفرده.",
+    join_eyebrow:"انضم إلينا", join_h2:"فرصة · اتجاه · شراكة", join_p:"تريد الانضمام للفريق أو تولي دور أو التعرّف على نظام سيدرا؟ طريقان، اختر ما يناسبك.",
+    join_btn1:"تولِّ دوراً على SidraStart →", join_btn2:"انضم إلى سيدرا تشين برابط دعوتي →",
+    wa_h:"انضم إلى مجموعة واتساب", wa_p:"تواصل مباشرة مع الفريق والشركاء من مختلف الدول، وتولَّ الأدوار وشارك في رسم المخطط. امسح رمز المجموعة واضغط «طلب الانضمام»؛ سيراسلك المشرف للتحقق من بلدك والدور الذي تقدّمت له في مشروع ميزان على SidraStart واسم مستخدمك فيه قبل الموافقة.", wa_qr_ph:"رمز المجموعة<br>قريباً", wa_link:"قدّم طلب الانضمام مباشرة →", wa_safe:"مجموعة مجتمع عامة: لا توجد رسوم انضمام، ولا نطلب العبارة السرية أو المفتاح الخاص، ولا نستقبل مدفوعات خاصة. للمعلومات وتولّي الأدوار فقط.",
+    fineprint:"مشروع في مرحلة التحضير، للمعلومات فقط. انضم إلينا في رسم المخطط.",
+    disc:"مشروع في مرحلة التحضير، للمعلومات فقط. العقود غير مدققة من طرف ثالث؛ لا يوجد عنوان شبكة اختبار ولا تجزئة معاملة؛ لم يُنشر أي نظام إنتاجي؛ لا وعود بعائد أو ارتفاع قيمة. لا تُطلق رموز جديدة حالياً؛ وأي رمز للمشروع ليس مالاً ولا حصة ولا استثماراً، ولا يعد بأي قيمة. هذا ليس نصيحة استثمارية. يرجى البحث بنفسك (DYOR).",
+    f_link1:"صفحة مشروع ميزان على SidraStart", f_link2:"مستودع الشيفرة العامة", f_link3:"سيدرا تشين",
+    video_kicker:"فيديو تعريفي", video_h:"ميزان في ٥٥ ثانية", video_p:"فيديو تعريفي بالعربية: لا نحتفظ بالأموال، بل قواعد لا تقبل التغيير — لتكون الثقة قابلة للتحقق.", video_note:"نصوص عربية دون تعليق صوتي · نحو ٥٥ ثانية · عرض مفاهيمي في مرحلة التحضير"
+  },
+  fr: {
+    langName:"Français", title:"MIZAN · Règlement commercial on-chain et infrastructure de confiance",
+    desc:"MIZAN est une infrastructure de règlement commercial et de vérification de la confiance sur Sidra Chain — non dépositaire, frais de service fixes et transparents, données personnelles hors chaîne. Projet en pré-lancement.",
+    brand_sub:"MIZAN", nav_about:"Ce que nous faisons", nav_mech:"Mécanismes", nav_opp:"Opportunités", nav_join:"Nous rejoindre", nav_cta:"Devenir partenaire",
+    eyebrow:"SIDRA CHAIN · PROJET EN PRÉ-LANCEMENT",
+    h1:"Règlement commercial on-chain et<br><span class=\"gold\">vérification de la confiance</span>",
+    sub:"MIZAN est construit sur Sidra Chain — non dépositaire, frais de service fixes et transparents, données personnelles hors chaîne. La plateforme ne vend pas de biens, ne détient pas de stock et n'organise pas la logistique ; elle fournit uniquement une couche de règlement et de confiance numérique vérifiable publiquement.",
+    cta1:"Rejoindre l'équipe fondatrice de 5 pays →", cta2:"Découvrir notre projet", hero_tag:"ميزان · LA BALANCE · VERS UN COMMERCE ÉQUITABLE",
+    kicker_about:"CE QUE NOUS FAISONS", about_h2:"Ce que nous faisons", about_p:"Trois services numériques vérifiables publiquement. Tous les livrables sont du code open-source et des enregistrements on-chain, vérifiables dans des dépôts publics et des explorateurs de blockchain.",
+    c1_h:"Canal de règlement on-chain", c1_p:"La valeur circule directement entre les participants et les contrats. La plateforme ne détient ni ne gère les fonds — libération après confirmation de la livraison, remboursement automatique en cas de dépassement du délai.",
+    c2_h:"Enregistrement de la confiance", c2_p:"Les résultats de vérification tiers et les empreintes des justificatifs de lot sont inscrits on-chain et peuvent être recalculés indépendamment. Les données d'identité personnelles restent chiffrées hors chaîne.",
+    c3_h:"Couche de services transparente", c3_p:"Tarifs fixes par type de service, indépendants du montant, de la durée d'immobilisation, du temps ou du résultat. Coûts de règlement prévisibles à l'avance.",
+    kicker_mech:"INTÉGRÉ PAR CONCEPTION", mech_h2:"Mécanismes et caractéristiques", mech_p:"La conformité intégrée dès la conception, pas ajoutée après coup.",
+    f1_h:"Non dépositaire", f1_p:"Les fonds circulent directement entre participants et contrats. Aucune gestion, aucune garde par la plateforme. Les frais sont libérés après confirmation de la livraison, remboursés sinon.",
+    f2_h:"Données personnelles hors chaîne", f2_p:"Seuls les rapports de vérification et les empreintes des justificatifs sont inscrits on-chain. Les données d'identité (KYC) restent chiffrées hors chaîne — jamais on-chain, pas même sous forme d'empreinte.",
+    f3_h:"Tarif fixe · Sans intérêt", f3_p:"Prix fixes affichés par type de service, sans lien avec le montant, l'immobilisation, la durée ou le résultat. Aucune promesse de rendement ou de valorisation.",
+    f4_h:"Ouvert et vérifiable", f4_p:"Contrats, API et enregistrements on-chain sont tous publiquement consultables. Les litiges passent par un arbitrage nominatif avec piste d'audit — les fonds ne sont jamais bloqués définitivement.",
+    kicker_opp:"OPPORTUNITÉ · DIRECTION", opp_h2:"Opportunités et direction", opp_p:"Projet en pré-lancement, code et matériaux entièrement open-source et vérifiables. Rejoignez-nous maintenant et façonnons ensemble le blueprint.",
+    proof_big:"Notre premier partenaire smart contract a rejoint l'équipe — depuis le Nigeria.",
+    proof_small:"Nous formons une équipe fondatrice issu de plus de 5 pays. Opportunités, direction, partenariat — si vous partagez cette vision, venez construire avec nous une infrastructure neutre.",
+    roles_h2:"Postes ouverts", roles_p:"Candidature sous identité réelle, sans investissement requis.",
+    role1:"Contrats intelligents", role2:"Backend et API", role3:"Frontend et produit", role4:"Vérification et qualité", role5:"Conformité islamique", role6:"Communauté et croissance",
+    roles_note:"<b>Aucun investissement nécessaire — candidature sous identité réelle.</b> Investir ou non reste le choix de chacun.",
+    join_eyebrow:"NOUS REJOINDRE", join_h2:"Opportunité · Direction · Partenariat", join_p:"Rejoindre l'équipe, prendre un poste, ou découvrir l'écosystème Sidra — deux chemins, à vous de choisir.",
+    join_btn1:"Prendre un poste sur SidraStart →", join_btn2:"Rejoindre Sidra Chain avec mon lien →",
+    wa_h:"Rejoindre notre groupe WhatsApp", wa_p:"Échangez en temps réel avec l'équipe et les partenaires du monde entier — prenez un poste et façonnons ensemble le blueprint. Scannez le QR et appuyez sur « Demander à rejoindre » ; l'admin vous écrira pour vérifier votre pays, le poste visé dans le projet MIZAN sur SidraStart et votre identifiant SidraStart avant validation.", wa_qr_ph:"QR du groupe<br>bientôt disponible", wa_link:"Demander à rejoindre directement →", wa_safe:"Groupe communautaire public : aucun frais d'adhésion, aucune demande de phrase secrète ou de clé privée, aucun paiement privé. Informations et candidatures aux postes uniquement.",
+    fineprint:"Projet en pré-lancement, à titre informatif uniquement. Rejoignez-nous pour dessiner le blueprint.",
+    disc:"Projet en pré-lancement, à titre informatif uniquement. Les contrats ne sont pas audités par un tiers ; aucune adresse de testnet ni hash de transaction ; aucun système de production déployé ; aucune promesse de rendement ou de valorisation. Aucun nouveau jeton n'est lancé à ce jour ; tout jeton de projet n'est ni de l'argent, ni une part sociale, ni un investissement, et ne promet aucune valeur. Ceci ne constitue pas un conseil en investissement. Faites vos propres recherches (DYOR).",
+    f_link1:"Page du projet MIZAN sur SidraStart", f_link2:"Dépôt de code public", f_link3:"Sidra Chain",
+    video_kicker:"VIDÉO DE PRÉSENTATION", video_h:"MIZAN en 55 secondes", video_p:"Vidéo de présentation en arabe : aucune garde des fonds, des règles vérifiables par tous.", video_note:"Sous-titres en arabe (sans voix off) · ~55 s · Démonstration conceptuelle en pré-lancement"
+  },
+  de: {
+    langName:"Deutsch", title:"MIZAN · On-Chain-Abrechnung & Vertrauensverifizierungs-Infrastruktur",
+    desc:"MIZAN — eine vollständig digitale Infrastruktur für On-Chain-Abrechnung und Vertrauensverifizierung auf Sidra Chain. Die Plattform hält weder Transaktionswert noch Inventar und organisiert keine Logistik; Servicegebühren werden vor der Leistungserbringung bedingt gehalten und strikt vom Transaktionswert getrennt.",
+    brand_sub:"Waage-Token", nav_about:"Was wir tun", nav_mech:"Funktionsweise", nav_opp:"Chance & Richtung", nav_join:"Mitmachen", nav_cta:"Partner werden",
+    eyebrow:"SIDRA CHAIN · PROJEKT IN VORBEREITUNG",
+    h1:"On-Chain-Abrechnung &amp;<br><span class=\"gold\">Vertrauensprüfung</span> — Infrastruktur",
+    sub:"MIZAN basiert auf Sidra Chain — nicht verwahrend, feste transparente Servicegebühren, personenbezogene Daten bleiben off-chain. Die Plattform verkauft keine Waren, hält kein Inventar und organisiert keine Logistik; sie bietet ausschließlich eine öffentlich prüfbare digitale Abrechnungs- und Vertrauensebene.",
+    cta1:"Dem 5-Länder-Gründungsteam beitreten →", cta2:"Was wir tun erfahren", hero_tag:"ميزان · DIE WAAGE · FÜR FAIREN HANDEL",
+    kicker_about:"WAS WIR TUN", about_h2:"Was wir tun", about_p:"Drei öffentlich prüfbare digitale Dienste. Alle Ergebnisse sind Open-Source-Code und On-Chain-Einträge, nachprüfbar in öffentlichen Repositories und Block-Explorern.",
+    c1_h:"On-Chain-Abrechnungskanal", c1_p:"Wert fließt direkt zwischen Teilnehmern und Verträgen. Die Plattform hält oder verwahrt keine Zahlungsmittel — Auszahlung nach bestätigter Lieferung, automatische Rückerstattung bei Fristablauf.",
+    c2_h:"Vertrauensbescheinigung", c2_p:"Ergebnisse externer Prüfungen und Chargenzertifikate werden als Hash on-chain verankert und können unabhängig nachgerechnet werden. Persönliche Identitätsdaten bleiben off-chain verschlüsselt.",
+    c3_h:"Transparente Service-Ebene", c3_p:"Feste Gebühren je Serviceart, unabhängig von Betrag, Kapitalbindung, Dauer oder Ergebnis. Abrechnungskosten sind im Voraus kalkulierbar.",
+    kicker_mech:"VON GRUND AUF ENTWORFEN", mech_h2:"Funktionsweise & Merkmale", mech_p:"Compliance ist im Design verankert, nicht nachträglich angefügt.",
+    f1_h:"Nicht verwahrend", f1_p:"Gelder fließen direkt zwischen Teilnehmern und Verträgen. Keine Verwahrung, keine Verwaltung durch die Plattform. Servicegebühren werden nach bestätigter Lieferung freigegeben, sonst erstattet.",
+    f2_h:"Personendaten off-chain", f2_p:"Nur Prüfberichte und Zertifikats-Hashes gehen on-chain. Identitätsdaten (KYC) bleiben off-chain verschlüsselt — nie on-chain, nicht einmal als Hash.",
+    f3_h:"Feste Gebühr · Keine Zinsen", f3_p:"Fest veröffentlichte Gebühren je Serviceart, ohne Bezug zu Betrag, Bindung, Dauer oder Ergebnis. Keine Zusage von Rendite oder Wertzuwachs.",
+    f4_h:"Offen & prüfbar", f4_p:"Verträge, APIs und On-Chain-Einträge sind öffentlich einsehbar. Streitfälle laufen über namentliche Schiedsverfahren mit Prüfspur — Gelder werden nie dauerhaft blockiert.",
+    kicker_opp:"CHANCE · RICHTUNG", opp_h2:"Chance & Richtung", opp_p:"Projekt in Vorbereitung, Code und Materialien vollständig Open-Source und prüfbar. Jetzt mitmachen und die Roadmap mitgestalten.",
+    proof_big:"Unser erster Smart-Contract-Partner ist beigetreten — aus Nigeria.",
+    proof_small:"Wir bauen ein Gründungsteam aus mehr als 5 Ländern auf. Chance, Richtung, Partnerschaft — wenn Sie diese Vision teilen, bauen Sie mit uns eine neutrale Infrastruktur.",
+    roles_h2:"Offene Rollen", roles_p:"Mit echtem Namen beanspruchen, keine Kapitalanlage erforderlich.",
+    role1:"Smart Contracts", role2:"Backend & API", role3:"Frontend & Produkt", role4:"Verifizierung & QA", role5:"Scharia-Konformität", role6:"Community & Wachstum",
+    roles_note:"<b>Kein Geld nötig — einfach mit echtem Namen bewerben.</b> Investieren oder nicht, liegt im Ermessen jeder Person.",
+    join_eyebrow:"MACHEN SIE MIT", join_h2:"Chance · Richtung · Partnerschaft", join_p:"Team beitreten, Rolle übernehmen oder das Sidra-Ökosystem kennenlernen? Zwei Wege, Ihre Wahl.",
+    join_btn1:"Rolle auf SidraStart beanspruchen →", join_btn2:"Sidra Chain mit meinem Einladungslink beitreten →",
+    wa_h:"Unserer WhatsApp-Gruppe beitreten", wa_p:"Tauschen Sie sich in Echtzeit mit dem Team und Partnern weltweit aus — übernehmen Sie Rollen und gestalten Sie die Roadmap mit. Scannen Sie den QR-Code und tippen Sie auf „Beitritt beantragen“; der Admin schreibt Ihnen, um Ihr Land, die angestrebte Rolle im MIZAN-Projekt auf SidraStart und Ihren SidraStart-Benutzernamen zu prüfen, bevor er freigibt.", wa_qr_ph:"Gruppen-QR<br>folgt in Kürze", wa_link:"Direkt um Beitritt bewerben →", wa_safe:"Öffentliche Community-Gruppe: keine Beitrittsgebühr, keine Anfrage nach Seed-Phrase oder Privatschlüssel, keine privaten Zahlungen. Nur für Informationen und Rollenbewerbungen.",
+    fineprint:"Projekt in Vorbereitung, nur zu Informationszwecken. Begleiten Sie uns beim Gestalten der Roadmap.",
+    disc:"Projekt in Vorbereitung, nur zu Informationszwecken. Verträge nicht von Dritten geprüft; keine Testnet-Adresse oder Transaktions-Hash; kein Produktivsystem bereitgestellt; keine Zusage von Rendite oder Wertzuwachs. Derzeit werden keine neuen Token ausgegeben; ein Projekt-Token ist kein Geld, keine Beteiligung und keine Anlage und verspricht keinen Wert. Keine Anlageberatung. Bitte eigene Recherche durchführen (DYOR).",
+    f_link1:"MIZAN-Projektseite auf SidraStart", f_link2:"Öffentliches Code-Repository", f_link3:"Sidra Chain",
+    video_kicker:"EINFÜHRUNGSVIDEO", video_h:"MIZAN in 55 Sekunden", video_p:"Arabisches Einführungsvideo: keine Verwahrung von Geldern, öffentlich prüfbare Regeln.", video_note:"Arabische Einblendungen (ohne Sprecher) · ca. 55 Sek. · Konzeptdemo in Vorbereitung"
+  }
+};
+
+/* ---- WhatsApp 群配置：拿到二维码/邀请链接后，只需改这里 ---- */
+var WA_CONFIG = {
+  qrImage: "assets/whatsapp-qr.png",  // 群二维码（已裁剪修整，金边白底）
+  inviteUrl: "https://chat.whatsapp.com/KuumrGzoVuPHdtxJuSSwqw?s=sh&p=a&iam=2"  // 群邀请链接（审核入群）；留空则隐藏直接申请链接
+};
+(function(){
+  // 应用 WhatsApp 二维码 / 邀请链接
+  (function applyWA(){
+    var box = document.getElementById('waQrBox');
+    var ph = document.getElementById('waQrPh');
+    var linkWrap = document.getElementById('waLinkWrap');
+    var link = document.getElementById('waLink');
+    if(WA_CONFIG.qrImage && box && ph){
+      var img = document.createElement('img');
+      img.src = WA_CONFIG.qrImage;
+      img.alt = 'WhatsApp group QR';
+      ph.style.display = 'none';
+      box.appendChild(img);
+    }
+    if(WA_CONFIG.inviteUrl && linkWrap && link){
+      link.href = WA_CONFIG.inviteUrl;
+      linkWrap.style.display = '';
+    }
+  })();
+
+  var btn = document.getElementById('langBtn');
+  var menu = document.getElementById('langMenu');
+  var label = document.getElementById('langLabel');
+  var current = 'zh';
+
+  function detect(){
+    try{ var s = localStorage.getItem('mizan_lang'); if(s && I18N[s]) return s; }catch(e){}
+    var n = (navigator.language || 'zh').toLowerCase();
+    if(n.indexOf('ar')===0) return 'ar';
+    if(n.indexOf('fr')===0) return 'fr';
+    if(n.indexOf('de')===0) return 'de';
+    if(n.indexOf('zh')===0) return 'zh';
+    if(n.indexOf('en')===0) return 'en';
+    return 'en';
+  }
+
+  function setLang(lang){
+    if(!I18N[lang]) lang = 'zh';
+    current = lang;
+    var t = I18N[lang];
+    document.documentElement.lang = (lang==='zh' ? 'zh-CN' : lang);
+    document.documentElement.dir = (lang==='ar' ? 'rtl' : 'ltr');
+    document.title = t.title;
+    var meta = document.querySelector('meta[name="description"]');
+    if(meta) meta.content = t.desc;
+    document.querySelectorAll('[data-i18n]').forEach(function(el){
+      var k = el.getAttribute('data-i18n');
+      if(t[k] !== undefined) el.textContent = t[k];
+    });
+    document.querySelectorAll('[data-i18n-html]').forEach(function(el){
+      var k = el.getAttribute('data-i18n-html');
+      if(t[k] !== undefined) el.innerHTML = t[k];
+    });
+    label.textContent = t.langName;
+    menu.querySelectorAll('button[data-lang]').forEach(function(b){
+      b.classList.toggle('active', b.getAttribute('data-lang')===lang);
+    });
+    try{ localStorage.setItem('mizan_lang', lang); }catch(e){}
+  }
+
+  btn.addEventListener('click', function(e){
+    e.stopPropagation();
+    var open = menu.classList.toggle('open');
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  menu.querySelectorAll('button[data-lang]').forEach(function(b){
+    b.addEventListener('click', function(){
+      setLang(b.getAttribute('data-lang'));
+      menu.classList.remove('open');
+      btn.setAttribute('aria-expanded','false');
+    });
+  });
+  document.addEventListener('click', function(e){
+    if(!e.target.closest('.langswitch')){
+      menu.classList.remove('open');
+      btn.setAttribute('aria-expanded','false');
+    }
+  });
+
+  setLang(detect());
+})();
+</script>
+</body>
+</html>
