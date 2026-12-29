@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MIZAN · 访问数据看板</title>
+<meta name="robots" content="noindex,nofollow">
+<style>
+  :root{--bg:#07100e;--panel:rgba(18,38,33,.62);--gold:#d9b45a;--gold-soft:#f0d99a;--teal:#3fae8f;--ink:#f3f1e8;--muted:#a9b7b1;--line:rgba(217,180,90,.22);--red:#e07a6a}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;line-height:1.6;padding:28px 18px;min-height:100vh}
+  .wrap{max-width:960px;margin:0 auto}
+  h1{font-size:22px;color:var(--gold-soft);margin-bottom:4px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:24px}
+  .login{max-width:360px;margin:80px auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:28px;text-align:center}
+  .login input{width:100%;padding:12px 14px;border-radius:9px;border:1px solid var(--line);background:#0c1a17;color:var(--ink);font-size:15px;margin:14px 0}
+  .login button,.btn{background:linear-gradient(135deg,var(--gold),var(--gold-soft));color:#0a1411;border:0;border-radius:9px;padding:11px 20px;font-size:14px;font-weight:700;cursor:pointer}
+  .err{color:var(--red);font-size:13px;margin-top:10px;min-height:18px}
+  .bar{display:flex;gap:10px;align-items:center;margin-bottom:20px;flex-wrap:wrap}
+  .bar .spacer{flex:1}
+  .btn.ghost{border:1px solid var(--line);background:rgba(217,180,90,.06);color:var(--gold-soft)}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:26px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+  .card .n{font-size:30px;color:var(--gold-soft);font-weight:700}
+  .card .l{font-size:12px;color:var(--muted);margin-top:4px}
+  h2{font-size:16px;color:var(--gold-soft);margin:26px 0 12px;border-left:3px solid var(--gold);padding-left:10px}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:10px;overflow:hidden;font-size:14px}
+  th,td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--line)}
+  th{color:var(--gold-soft);font-weight:600;background:rgba(217,180,90,.05)}
+  td:last-child,th:last-child{text-align:right}
+  .pct{color:var(--teal)}
+  .row{display:flex;gap:24px;flex-wrap:wrap}
+  .row>div{flex:1;min-width:260px}
+  .hint{font-size:12px;color:var(--muted);margin-top:8px}
+  .spin{color:var(--muted);font-size:14px;padding:40px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="loginBox" class="login">
+    <h1>🔒 MIZAN 数据看板</h1>
+    <p class="sub">内部使用 · 请输入口令</p>
+    <input id="pw" type="password" placeholder="口令" autocomplete="off">
+    <button id="loginBtn">进入</button>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div id="dash" style="display:none">
+    <div class="bar">
+      <div><h1>MIZAN 访问数据看板</h1><div class="sub" id="updated">加载中…</div></div>
+      <div class="spacer"></div>
+      <button class="btn ghost" id="refreshBtn">刷新</button>
+      <button class="btn" id="csvBtn">导出 CSV</button>
+    </div>
+    <div id="content"><div class="spin">正在读取数据…</div></div>
+    <p class="hint">数据存于自有 Supabase（env=mizan-site），仅匿名访问统计，不含任何个人身份信息。测试记录已自动排除。</p>
+  </div>
+</div>
+
+<script>
+var KEY="sb_publishable_72-nfp11uFWf5kv6_qKViA_jp_OZA5S";
+var BASE="https://sqxeyzzoxwytecqktaqs.supabase.co/rest/v1/user_activity";
+var PW_HASH="320ddc16d29bfc2d27d54e282a27ea1862477fe94d782057858d7829a809ba1d";
+var AUTH_KEY="mizan_dash_auth";
+var rows=[];
+
+async function sha(s){var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('');}
+
+document.getElementById('loginBtn').onclick=async function(){
+  var v=document.getElementById('pw').value;
+  if(await sha(v)===PW_HASH){
+    sessionStorage.setItem(AUTH_KEY,'1');
+    document.getElementById('loginBox').style.display='none';
+    document.getElementById('dash').style.display='';
+    load();
+  }else{
+    document.getElementById('err').textContent='口令不正确';
+  }
+};
+document.getElementById('pw').addEventListener('keydown',function(e){if(e.key==='Enter')document.getElementById('loginBtn').click();});
+document.getElementById('refreshBtn').onclick=load;
+document.getElementById('csvBtn').onclick=exportCSV;
+
+async function load(){
+  document.getElementById('content').innerHTML='<div class="spin">正在读取数据…</div>';
+  try{
+    var url=BASE+"?select=id,event,detail,page,lang,env,client,created_at&env=eq.mizan-site&order=id.asc&limit=2000";
+    var r=await fetch(url,{headers:{apikey:KEY,Authorization:'Bearer '+KEY}});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    rows=(await r.json()).filter(x=>x.event!=='__probe_write__');
+    render();
+  }catch(e){
+    document.getElementById('content').innerHTML='<div class="spin">读取失败：'+e.message+'</div>';
+  }
+}
+
+function countBy(field){
+  var m={};rows.forEach(function(x){var k=x[field]||'(空)';m[k]=(m[k]||0)+1;});
+  return Object.keys(m).map(function(k){return [k,m[k]]}).sort(function(a,b){return b[1]-a[1]});
+}
+function tbl(title,data,label){
+  var total=rows.length||1;
+  var h='<table><tr><th>'+label+'</th><th>次数</th><th>占比</th></tr>';
+  data.forEach(function(d){h+='<tr><td>'+esc(String(d[0]))+'</td><td>'+d[1]+'</td><td class="pct">'+(d[1]/total*100).toFixed(1)+'%</td></tr>';});
+  return '<h2>'+title+'</h2>'+h+'</table>';
+}
+function esc(s){return s.replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+
+function render(){
+  var pv=rows.filter(function(x){return x.event==='page_view'}).length;
+  var langSw=rows.filter(function(x){return x.event==='lang_switch'}).length;
+  var sidra=rows.filter(function(x){return x.event==='click_sidrastart'}).length;
+  var invite=rows.filter(function(x){return x.event==='click_invite'}).length;
+  var wa=rows.filter(function(x){return x.event==='click_whatsapp'||x.event==='view_whatsapp_qr'}).length;
+  var days={};rows.forEach(function(x){var d=(x.created_at||'').slice(0,10);if(d)days[d]=(days[d]||0)+1;});
+  var dayArr=Object.keys(days).sort().map(function(k){return [k,days[k]]});
+
+  var html='<div class="cards">'+
+    card(pv,'页面浏览')+card(langSw,'语言切换')+card(sidra,'认领岗位点击')+card(invite,'邀请链接点击')+card(wa,'WhatsApp 相关')+card(rows.length,'总事件')+
+    '</div>';
+  html+='<div class="row"><div>'+tbl('语言分布',countBy('lang'),'语言')+'</div><div>'+tbl('来源分布',countBy('client'),'来源')+'</div></div>';
+  html+=tbl('每日事件趋势',dayArr,'日期');
+  html+='<h2>最近 15 条明细</h2><table><tr><th>时间</th><th>事件</th><th>详情</th><th>语言</th><th>来源</th></tr>';
+  rows.slice(-15).reverse().forEach(function(x){
+    html+='<tr><td>'+esc((x.created_at||'').replace('T',' ').slice(0,16))+'</td><td>'+esc(x.event)+'</td><td>'+esc(x.detail||'')+'</td><td>'+esc(x.lang||'')+'</td><td>'+esc(x.client||'')+'</td></tr>';
+  });
+  html+='</table>';
+  document.getElementById('content').innerHTML=html;
+  document.getElementById('updated').textContent='共 '+rows.length+' 条 · 更新于 '+new Date().toLocaleString('zh-CN');
+}
+function card(n,l){return '<div class="card"><div class="n">'+n+'</div><div class="l">'+l+'</div></div>'}
+
+function exportCSV(){
+  var head=['id','event','detail','page','lang','env','client','created_at'];
+  var lines=[head.join(',')];
+  rows.forEach(function(x){
+    lines.push(head.map(function(k){var v=String(x[k]==null?'':x[k]).replace(/"/g,'""');return '"'+v+'"';}).join(','));
+  });
+  var blob=new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv;charset=utf-8'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='MIZAN_访问数据_'+new Date().toISOString().slice(0,10)+'.csv';
+  a.click();URL.revokeObjectURL(a.href);
+}
+
+if(sessionStorage.getItem(AUTH_KEY)==='1'){
+  document.getElementById('loginBox').style.display='none';
+  document.getElementById('dash').style.display='';
+  load();
+}
+</script>
+</body>
+</html>
